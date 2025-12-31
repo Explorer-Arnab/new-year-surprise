@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Happy New Year</title>
+
+<style>
+html, body {
+  margin: 0;
+  padding: 0;
+  height: 100%;
+  overflow: hidden;
+  background: black;
+  font-family: monospace;
+}
+
+/* ================= SCENE ================= */
+.scene {
+  position: relative;
+  width: 100%;
+  height: 100vh;
+  overflow: hidden;
+}
+
+/* ================= BACKGROUNDS ================= */
+.bg {
+  position: absolute;
+  inset: 0;
+  background-size: cover;
+  background-position: center;
+}
+
+#bg2025 {
+  background-image: url("assets/bg2025.jpeg");
+  z-index: 1;
+}
+
+#bg2026 {
+  background-image: url("assets/bg2026.jpeg");
+  z-index: 2;
+  clip-path: polygon(0 0, 0 0, 0 100%, 0 100%);
+}
+
+/* ================= PLANE ================= */
+.plane {
+  position: absolute;
+  top: 50%;
+  left: -40%;
+  transform: translateY(-50%);
+  width: min(90vw, 640px);
+  z-index: 3;
+}
+
+/* ================= BALLOON TEXT ================= */
+#balloon {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  z-index: 7;
+  transition: opacity 1.2s ease;
+}
+
+#balloon img {
+  width: min(90vw, 720px);
+  filter: drop-shadow(0 0 18px gold);
+  animation: glow 3s infinite alternate, float 6s ease-in-out infinite;
+}
+
+@keyframes glow {
+  from { filter: drop-shadow(0 0 15px gold); }
+  to   { filter: drop-shadow(0 0 35px gold); }
+}
+
+@keyframes float {
+  0%   { transform: translateY(0px) translateX(0px); }
+  50%  { transform: translateY(-12px) translateX(4px); }
+  100% { transform: translateY(0px) translateX(0px); }
+}
+
+/* ================= PERSONAL MESSAGE ================= */
+#personalMessage {
+  position: fixed;
+  bottom: 10%;
+  width: 100%;
+  text-align: center;
+  font-size: clamp(14px, 4vw, 18px);
+  color: #f5f5f5;
+  opacity: 0;
+  z-index: 8;
+  text-shadow: 0 0 12px rgba(255,255,255,0.4);
+}
+
+/* ================= FIREWORK CANVAS ================= */
+#fireworks {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 6;
+}
+</style>
+</head>
+
+<body>
+
+<div class="scene">
+  <div id="bg2025" class="bg"></div>
+  <div id="bg2026" class="bg"></div>
+  <img src="assets/plane-top.png" id="plane" class="plane">
+</div>
+
+<div id="balloon">
+  <img src="assets/happy-new-year.png" alt="Happy New Year">
+</div>
+
+<div id="personalMessage"></div>
+
+<canvas id="fireworks"></canvas>
+
+<!-- 🔊 AUDIO -->
+<audio id="boom" src="assets/firework.mp3" preload="auto"></audio>
+<audio id="planeSound" src="assets/plane.mp3" preload="auto"></audio>
+
+<script>
+/* ================= PLANE TRANSITION ================= */
+const plane = document.getElementById("plane");
+const bg2026 = document.getElementById("bg2026");
+const balloon = document.getElementById("balloon");
+const boom = document.getElementById("boom");
+const planeSound = document.getElementById("planeSound");
+
+const sceneWidth = window.innerWidth;
+let x = -0.4 * sceneWidth;
+const speed = 8;
+
+let planeSoundStarted = false;
+
+function animatePlane() {
+
+  // ▶️ start plane sound once
+  if (!planeSoundStarted) {
+    planeSound.volume = 0.6;
+    planeSound.play().catch(()=>{});
+    planeSoundStarted = true;
+  }
+
+  x += speed;
+  plane.style.left = x + "px";
+
+  const center = x + plane.offsetWidth / 2;
+  const percent = Math.max(0, Math.min(100, (center / sceneWidth) * 100));
+
+  bg2026.style.clipPath =
+    `polygon(0 0, ${percent}% 0, ${percent}% 100%, 0 100%)`;
+
+  if (x < sceneWidth + plane.offsetWidth) {
+    requestAnimationFrame(animatePlane);
+  } else {
+    fadeOutPlaneSound();
+    setTimeout(finalReveal, 600);
+  }
+}
+requestAnimationFrame(animatePlane);
+
+/* 🔉 Smooth fade-out */
+function fadeOutPlaneSound() {
+  const fade = setInterval(() => {
+    if (planeSound.volume > 0.02) {
+      planeSound.volume -= 0.02;
+    } else {
+      planeSound.volume = 0;
+      planeSound.pause();
+      clearInterval(fade);
+    }
+  }, 120);
+}
+
+/* ================= FINAL REVEAL ================= */
+function finalReveal() {
+  document.querySelector(".scene").style.display = "none";
+  balloon.style.opacity = "1";
+  startFireworks();
+  setTimeout(startMessageReveal, 2200);
+
+  setTimeout(() => {
+    document.body.style.transition = "opacity 2s ease";
+    document.body.style.opacity = "0";
+    setTimeout(() => {
+      window.location.href = "countdown.html";
+    }, 2000);
+  }, 9000);
+}
+
+/* ================= FIREWORKS ================= */
+const canvas = document.getElementById("fireworks");
+const ctx = canvas.getContext("2d");
+
+function resize() {
+  canvas.width = window.innerWidth;
+  canvas.height = window.innerHeight;
+}
+resize();
+window.addEventListener("resize", resize);
+
+class Rocket {
+  constructor() {
+    this.x = Math.random() * canvas.width;
+    this.y = canvas.height;
+    this.vy = -(Math.random() * 5 + 6);
+    this.exploded = false;
+  }
+  update() {
+    this.y += this.vy;
+    if (this.y < canvas.height * (0.25 + Math.random() * 0.25)) {
+      this.exploded = true;
+      explode(this.x, this.y);
+    }
+  }
+  draw() {
+    ctx.fillStyle = "white";
+    ctx.fillRect(this.x, this.y, 2, 10);
+  }
+}
+
+class Particle {
+  constructor(x, y, color) {
+    this.x = x;
+    this.y = y;
+    this.vx = (Math.random() - 0.5) * 8;
+    this.vy = (Math.random() - 0.5) * 8;
+    this.life = 70;
+    this.color = color;
+  }
+  update() {
+    this.x += this.vx;
+    this.y += this.vy;
+    this.vy += 0.05;
+    this.life--;
+  }
+  draw() {
+    ctx.beginPath();
+    ctx.arc(this.x, this.y, 2, 0, Math.PI * 2);
+    ctx.fillStyle = this.color;
+    ctx.fill();
+  }
+}
+
+let rockets = [];
+let particles = [];
+
+function explode(x, y) {
+  const colors = ["#ffd700", "#ff004c", "#00eaff", "#b84dff"];
+  for (let i = 0; i < 80; i++) {
+    particles.push(new Particle(x, y, colors[Math.floor(Math.random() * colors.length)]));
+  }
+}
+
+function animateFireworks() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  rockets.forEach((r, i) => {
+    r.update();
+    r.draw();
+    if (r.exploded) rockets.splice(i, 1);
+  });
+
+  particles.forEach((p, i) => {
+    p.update();
+    p.draw();
+    if (p.life <= 0) particles.splice(i, 1);
+  });
+
+  requestAnimationFrame(animateFireworks);
+}
+
+function startFireworks() {
+  boom.volume = 0.35;
+  boom.loop = true;
+  boom.play();
+  setInterval(() => rockets.push(new Rocket()), 450);
+  animateFireworks();
+}
+
+/* ================= MESSAGE ================= */
+const messageLines = [
+  "I didn’t just want to wish you…",
+  "I wanted to create a moment you’d remember."
+];
+
+const msgEl = document.getElementById("personalMessage");
+let line = 0, char = 0;
+
+function startMessageReveal() {
+  msgEl.style.opacity = "1";
+  typeWriter();
+}
+
+function typeWriter() {
+  if (line < messageLines.length) {
+    if (char < messageLines[line].length) {
+      msgEl.innerHTML += messageLines[line].charAt(char);
+      char++;
+      setTimeout(typeWriter, 55);
+    } else {
+      msgEl.innerHTML += "<br>";
+      line++;
+      char = 0;
+      setTimeout(typeWriter, 700);
+    }
+  }
+}
+</script>
+
+</body>
+</html>
